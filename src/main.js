@@ -66,7 +66,7 @@ async function submitContribution(event) {
   const fields = form.querySelectorAll('input, select, textarea');
   const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
   const { error } = await supabase.from('submission_requests').insert({
-    full_name: data.full_name.trim(), relationship: data.relationship,
+    full_name: data.full_name.trim(), relationship: ({'من العائلة':'family','رفيق ثورة':'revolution_companion','صديق / معرفة':'friend','أخرى':'other'})[data.relationship] || data.relationship,
     birth_date: data.birth_date, death_date: data.death_date,
     hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
     occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
@@ -85,7 +85,6 @@ async function submitContribution(event) {
 }
 
 document.querySelector('[data-action="save-request"]')?.addEventListener('click', submitContribution);
-document.addEventListener('click', event => { if (event.target.closest('[data-action="save-request"]')) submitContribution(event); });
 function renderAdminLogin() { document.getElementById('app').innerHTML = header() + `<main class="page simple-page admin-login"><div class="page-heading">${eyebrow('إدارة التوثيق')}<h1>تسجيل دخول المدير</h1><p>هذه المساحة مخصصة لفريق التوثيق المصرّح له فقط.</p></div><form class="form-card" id="admin-login-form"><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required /></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required /></label><button class="button primary" type="submit">دخول آمن</button><p class="form-success" id="login-message" hidden></p></form></main>` + footer(); bindAdminLogin(); }
 function bindAdminLogin() { document.querySelector('#admin-login-form')?.addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const message = document.querySelector('#login-message'); const button = form.querySelector('button'); button.disabled = true; message.hidden = false; message.textContent = 'جارٍ التحقق…'; if (!supabase) { message.textContent = 'إعدادات المصادقة غير متوفرة حالياً.'; button.disabled = false; return; } const { data, error } = await supabase.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value }); if (error || !data.session) { message.textContent = 'بيانات الدخول غير صحيحة أو الحساب غير مفعّل.'; button.disabled = false; return; } sessionStorage.setItem('syria-memory-admin-session', '1'); location.hash = '#/admin'; }); }
 // The admin screen is intentionally unreachable without a Supabase session.
