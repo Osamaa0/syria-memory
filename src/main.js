@@ -113,6 +113,8 @@ async function loadAdminRequests() {
   const list = document.querySelector('#admin-request-list');
   if (!message || !list) return;
   if (!supabase) { message.textContent = 'إعدادات قاعدة البيانات غير متوفرة.'; return; }
+  const { data: sessionData } = await supabase.auth.refreshSession();
+  if (!sessionData.session) { message.textContent = 'انتهت جلسة المدير. سجّل الدخول مرة أخرى.'; return; }
   const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone').order('created_at', { ascending: false });
   if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
   const rows = data || [];
