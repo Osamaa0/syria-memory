@@ -54,7 +54,8 @@ async function submitContribution(event) {
   const form = document.querySelector('.contribution-form');
   const button = form.querySelector('[data-action="save-request"]');
   const success = document.querySelector('#form-success');
-  if (!form.checkValidity()) { form.reportValidity(); return; }
+  const invalidField = [...form.querySelectorAll('[required]')].find(field => !field.checkValidity());
+  if (invalidField) { invalidField.reportValidity(); return; }
   button.disabled = true;
   success.hidden = false;
   success.textContent = 'جارٍ إرسال الطلب للمراجعة…';
