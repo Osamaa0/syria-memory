@@ -48,6 +48,44 @@ function app() { const route = location.hash.slice(1) || '/'; if (route === '/ad
 function bind() { const search = document.querySelector('#search'); if (search) search.addEventListener('input', e => { const q = e.target.value.trim(); document.querySelector('#results').innerHTML = demoPeople.filter(p => `${p.name} ${p.place} ${p.year}`.includes(q)).map(card).join('') || '<p class="empty">لا توجد نتائج في البيانات التجريبية.</p>'; }); document.querySelector('[data-action="language"]')?.addEventListener('click', () => alert('النسخة الإنجليزية قيد الإعداد — بنية LTR جاهزة للتوسعة.')); document.querySelector('[data-action="menu"]')?.addEventListener('click', () => document.querySelector('nav').classList.toggle('open')); document.querySelector('[data-action="save-request"]')?.addEventListener('click', () => { const form = document.querySelector('.contribution-form'); if (!form.checkValidity()) { form.reportValidity(); return; } const success = document.querySelector('#form-success'); success.hidden = false; success.scrollIntoView({behavior:'smooth', block:'center'}); }); const year = document.querySelector('#map-year'); const region = document.querySelector('#map-region'); const updateMap = () => { if (!year || !region) return; const filtered = demoPeople.filter(p => (year.value === 'all' || p.year === year.value) && (region.value === 'all' || p.place === region.value)); document.querySelector('#map-result-count').textContent = filtered.length; document.querySelector('#map-result-list').innerHTML = filtered.map(mapCard).join('') || '<p class="empty">لا توجد سجلات تجريبية بهذا الاختيار.</p>'; document.querySelectorAll('.city-point').forEach(el => el.classList.toggle('selected', region.value !== 'all' && el.dataset.city === region.value)); }; year?.addEventListener('change', updateMap); region?.addEventListener('change', updateMap); document.querySelector('[data-action="map-reset"]')?.addEventListener('click', () => { year.value='all'; region.value='all'; updateMap(); }); if (document.querySelector('#syria-map')) { initSyriaMap(); updateMap(); } }
 if (supabase) supabase.auth.getSession().then(({ data }) => { if (data.session) sessionStorage.setItem('syria-memory-admin-session', '1'); });
 if (supabase) supabase.auth.onAuthStateChange((_event, session) => { if (session) sessionStorage.setItem('syria-memory-admin-session', '1'); else sessionStorage.removeItem('syria-memory-admin-session'); });
+
+async function submitContribution(event) {
+  event.preventDefault();
+  const form = document.querySelector('.contribution-form');
+  const button = form.querySelector('[data-action="save-request"]');
+  const success = document.querySelector('#form-success');
+  if (!form.checkValidity()) { form.reportValidity(); return; }
+  button.disabled = true;
+  success.hidden = false;
+  success.textContent = 'جارٍ إرسال الطلب للمراجعة…';
+  if (!supabase) {
+    success.textContent = 'تعذر الاتصال بخدمة التوثيق حالياً. حاول مرة أخرى لاحقاً.';
+    button.disabled = false;
+    return;
+  }
+  const fields = form.querySelectorAll('input, select, textarea');
+  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
+  const { error } = await supabase.from('submission_requests').insert({
+    full_name: data.full_name.trim(), relationship: data.relationship,
+    birth_date: data.birth_date, death_date: data.death_date,
+    hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
+    occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
+    story: data.story?.trim() || null, applicant_phone: data.applicant_phone?.trim() || null,
+    consent_to_review: fields[11].checked, status: 'pending'
+  });
+  if (error) {
+    console.error('Contribution submission failed', error);
+    success.textContent = 'لم يتم إرسال الطلب. تحقق من الاتصال وحاول مرة أخرى.';
+    button.disabled = false;
+    return;
+  }
+  success.textContent = 'تم إرسال الطلب بنجاح. سيُراجع من فريق التوثيق قبل نشر أي معلومة.';
+  form.reset();
+  button.disabled = false;
+}
+
+document.querySelector('[data-action="save-request"]')?.addEventListener('click', submitContribution);
+document.addEventListener('click', event => { if (event.target.closest('[data-action="save-request"]')) submitContribution(event); });
 function renderAdminLogin() { document.getElementById('app').innerHTML = header() + `<main class="page simple-page admin-login"><div class="page-heading">${eyebrow('إدارة التوثيق')}<h1>تسجيل دخول المدير</h1><p>هذه المساحة مخصصة لفريق التوثيق المصرّح له فقط.</p></div><form class="form-card" id="admin-login-form"><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required /></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required /></label><button class="button primary" type="submit">دخول آمن</button><p class="form-success" id="login-message" hidden></p></form></main>` + footer(); bindAdminLogin(); }
 function bindAdminLogin() { document.querySelector('#admin-login-form')?.addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; const message = document.querySelector('#login-message'); const button = form.querySelector('button'); button.disabled = true; message.hidden = false; message.textContent = 'جارٍ التحقق…'; if (!supabase) { message.textContent = 'إعدادات المصادقة غير متوفرة حالياً.'; button.disabled = false; return; } const { data, error } = await supabase.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value }); if (error || !data.session) { message.textContent = 'بيانات الدخول غير صحيحة أو الحساب غير مفعّل.'; button.disabled = false; return; } sessionStorage.setItem('syria-memory-admin-session', '1'); location.hash = '#/admin'; }); }
 // The admin screen is intentionally unreachable without a Supabase session.
