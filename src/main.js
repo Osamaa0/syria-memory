@@ -102,9 +102,11 @@ function bindAdminLogin() { document.querySelector('#admin-login-form')?.addEven
 if (location.hash === '#/admin' && !sessionStorage.getItem('syria-memory-admin-session')) location.hash = '#/admin-login';
 window.addEventListener('hashchange', () => { if (location.hash === '#/admin' && !sessionStorage.getItem('syria-memory-admin-session')) location.hash = '#/admin-login'; if (location.hash === '#/admin-login') renderAdminLogin(); });
 window.addEventListener('hashchange', app); app(); if (location.hash === '#/admin-login') renderAdminLogin();
+/*
 
 function admin() { return `<main class="page admin-page"><div class="page-heading">${eyebrow('إدارة التوثيق')}<h1>مراجعة الطلبات</h1><p>هذه الطلبات وصلت من نموذج المساهمة وتبقى قيد المراجعة قبل النشر.</p></div><div class="admin-stats"><div><b id="admin-total">—</b><span>إجمالي الطلبات</span></div><div><b id="admin-pending">—</b><span>قيد المراجعة</span></div><div><b id="admin-approved">—</b><span>مقبول</span></div></div><div id="admin-message" class="admin-note">جارٍ تحميل الطلبات…</div><div class="request-table" id="admin-request-list"></div></main>`; }
 
+*/
 async function loadAdminRequests() {
   const message = document.querySelector('#admin-message');
   const list = document.querySelector('#admin-request-list');
@@ -123,4 +125,9 @@ async function loadAdminRequests() {
 
 window.addEventListener('hashchange', () => { if (location.hash === '#/admin') loadAdminRequests(); });
 if (location.hash === '#/admin') loadAdminRequests();
+
+function adminLive() { return `<main class="page admin-page"><div class="page-heading">${eyebrow('إدارة التوثيق')}<h1>مراجعة الطلبات</h1><p>هذه الطلبات وصلت من نموذج المساهمة وتبقى قيد المراجعة قبل النشر.</p></div><div class="admin-stats"><div><b id="admin-total">—</b><span>إجمالي الطلبات</span></div><div><b id="admin-pending">—</b><span>قيد المراجعة</span></div><div><b id="admin-approved">—</b><span>مقبول</span></div></div><div id="admin-message" class="admin-note">جارٍ تحميل الطلبات…</div><div class="request-table" id="admin-request-list"></div></main>`; }
+function renderLiveAdmin() { document.getElementById('app').innerHTML = header() + adminLive() + footer(); bind(); loadAdminRequests(); }
+window.addEventListener('hashchange', () => { if (location.hash === '#/admin') renderLiveAdmin(); });
+if (location.hash === '#/admin') renderLiveAdmin();
 
