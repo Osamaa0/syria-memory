@@ -55,7 +55,7 @@ async function submitContribution(event) {
   const button = form.querySelector('[data-action="save-request"]');
   const success = document.querySelector('#form-success');
   const invalidField = [...form.querySelectorAll('[required]')].find(field => !field.checkValidity());
-  if (invalidField) { invalidField.reportValidity(); return; }
+  if (invalidField) { success.hidden = false; success.textContent = 'يرجى إكمال جميع الحقول المطلوبة قبل الإرسال.'; invalidField.focus(); return; }
   button.disabled = true;
   success.hidden = false;
   success.textContent = 'جارٍ إرسال الطلب للمراجعة…';
@@ -66,6 +66,7 @@ async function submitContribution(event) {
   }
   const fields = form.querySelectorAll('input, select, textarea');
   const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
+  if (data.death_date < data.birth_date) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
   let error;
   try {
     ({ error } = await supabase.from('submission_requests').insert({
