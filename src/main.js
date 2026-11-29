@@ -65,17 +65,22 @@ async function submitContribution(event) {
   }
   const fields = form.querySelectorAll('input, select, textarea');
   const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
-  const { error } = await supabase.from('submission_requests').insert({
+  let error;
+  try {
+    ({ error } = await supabase.from('submission_requests').insert({
     full_name: data.full_name.trim(), relationship: ({'من العائلة':'family','رفيق ثورة':'revolution_companion','صديق / معرفة':'friend','أخرى':'other'})[data.relationship] || data.relationship,
     birth_date: data.birth_date, death_date: data.death_date,
     hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
     occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
     story: data.story?.trim() || null, applicant_phone: data.applicant_phone?.trim() || null,
-    consent_to_review: fields[11].checked, status: 'pending'
-  });
+      consent_to_review: fields[11].checked, status: 'pending'
+    }));
+  } catch (requestError) {
+    error = requestError;
+  }
   if (error) {
     console.error('Contribution submission failed', error);
-    success.textContent = 'لم يتم إرسال الطلب. تحقق من الاتصال وحاول مرة أخرى.';
+    success.textContent = `لم يتم إرسال الطلب. ${error.message || 'تحقق من الاتصال وحاول مرة أخرى.'}`;
     button.disabled = false;
     return;
   }
