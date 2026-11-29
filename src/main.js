@@ -86,7 +86,10 @@ async function submitContribution(event) {
     return;
   }
   success.textContent = 'تم إرسال الطلب بنجاح. سيُراجع من فريق التوثيق قبل نشر أي معلومة.';
-  form.reset();
+  form.querySelectorAll('input, select, textarea').forEach(field => {
+    if (field.type === 'checkbox') field.checked = false;
+    else if (field.type !== 'file') field.value = '';
+  });
   button.disabled = false;
 }
 
