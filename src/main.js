@@ -103,3 +103,24 @@ if (location.hash === '#/admin' && !sessionStorage.getItem('syria-memory-admin-s
 window.addEventListener('hashchange', () => { if (location.hash === '#/admin' && !sessionStorage.getItem('syria-memory-admin-session')) location.hash = '#/admin-login'; if (location.hash === '#/admin-login') renderAdminLogin(); });
 window.addEventListener('hashchange', app); app(); if (location.hash === '#/admin-login') renderAdminLogin();
 
+function admin() { return `<main class="page admin-page"><div class="page-heading">${eyebrow('إدارة التوثيق')}<h1>مراجعة الطلبات</h1><p>هذه الطلبات وصلت من نموذج المساهمة وتبقى قيد المراجعة قبل النشر.</p></div><div class="admin-stats"><div><b id="admin-total">—</b><span>إجمالي الطلبات</span></div><div><b id="admin-pending">—</b><span>قيد المراجعة</span></div><div><b id="admin-approved">—</b><span>مقبول</span></div></div><div id="admin-message" class="admin-note">جارٍ تحميل الطلبات…</div><div class="request-table" id="admin-request-list"></div></main>`; }
+
+async function loadAdminRequests() {
+  const message = document.querySelector('#admin-message');
+  const list = document.querySelector('#admin-request-list');
+  if (!message || !list) return;
+  if (!supabase) { message.textContent = 'إعدادات قاعدة البيانات غير متوفرة.'; return; }
+  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone').order('created_at', { ascending: false });
+  if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
+  const rows = data || [];
+  const pending = rows.filter(row => row.status === 'pending' || row.status === 'needs_more_info').length;
+  document.querySelector('#admin-total').textContent = rows.length;
+  document.querySelector('#admin-pending').textContent = pending;
+  document.querySelector('#admin-approved').textContent = rows.filter(row => row.status === 'approved').length;
+  message.hidden = rows.length > 0;
+  list.innerHTML = rows.length ? `<div class="request-row head"><span>الاسم</span><span>الصلة</span><span>المكان والتاريخ</span><span>الحالة</span><span>الهاتف</span></div>${rows.map(row => `<div class="request-row"><span><b>${row.full_name}</b><small>${new Date(row.created_at).toLocaleString('ar-SY')}</small></span><span>${({family:'من العائلة',revolution_companion:'رفيق ثورة',friend:'صديق / معرفة',other:'أخرى'})[row.relationship] || row.relationship}</span><span>${row.hometown} · ${row.death_place_general}<small>${row.birth_date} → ${row.death_date}</small></span><span class="status ${row.status === 'approved' ? 'waiting' : row.status === 'rejected' ? 'rejected' : 'pending'}">${({pending:'قيد المراجعة',needs_more_info:'يحتاج معلومات',approved:'مقبول',rejected:'مرفوض'})[row.status] || row.status}</span><span>${row.applicant_phone || '—'}</span></div>`).join('')}` : '';
+}
+
+window.addEventListener('hashchange', () => { if (location.hash === '#/admin') loadAdminRequests(); });
+if (location.hash === '#/admin') loadAdminRequests();
+
