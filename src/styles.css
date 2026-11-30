@@ -31,3 +31,4 @@ html,body,#app{max-width:100%;overflow-x:hidden}.syria-map{height:clamp(460px,70
 .eyebrow span{display:none!important}.eyebrow{letter-spacing:0;color:#8d754b}.button span,.card-arrow,.art-caption,.band-number,.map-prompt b{display:none!important}.hero-art{display:none!important}.hero{grid-template-columns:1fr;max-width:980px}.hero-copy{max-width:650px}.home-band{grid-template-columns:1fr 1fr}.map-source:after{content:'الحدود الإدارية منفصلة عن مواقع المدن';}
 :root{--serif:'Amiri',serif;--sans:'Tajawal',sans-serif}
 
+ .review-actions{display:flex;gap:6px;align-items:center}.review-button.reject{border-color:#a46b60;color:#8a5045}.request-row .review-actions{justify-self:start}

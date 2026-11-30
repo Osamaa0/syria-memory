@@ -118,6 +118,8 @@ async function loadAdminRequests() {
   const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone').order('created_at', { ascending: false });
   if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
   const rows = data || [];
+  window.__adminRows = rows;
+  setTimeout(decorateAdminRows, 0);
   const pending = rows.filter(row => row.status === 'pending' || row.status === 'needs_more_info').length;
   document.querySelector('#admin-total').textContent = rows.length;
   document.querySelector('#admin-pending').textContent = pending;
@@ -133,4 +135,30 @@ function adminLive() { return `<main class="page admin-page"><div class="page-he
 function renderLiveAdmin() { document.getElementById('app').innerHTML = header() + adminLive() + footer(); bind(); loadAdminRequests(); }
 window.addEventListener('hashchange', () => { if (location.hash === '#/admin') renderLiveAdmin(); });
 if (location.hash === '#/admin') renderLiveAdmin();
+
+function decorateAdminRows() {
+  const list = document.querySelector('#admin-request-list');
+  if (!list || !window.__adminRows) return;
+  list.querySelectorAll('.request-row:not(.head)').forEach((row, index) => {
+    if (row.querySelector('[data-review]')) return;
+    const request = window.__adminRows[index];
+    if (!request) return;
+    row.dataset.requestId = request.id;
+    row.insertAdjacentHTML('beforeend', `<span class="review-actions"><button class="review-button" data-review="approve">قبول</button><button class="review-button reject" data-review="reject">رفض</button></span>`);
+  });
+}
+
+async function reviewRequest(button) {
+  const row = button.closest('[data-request-id]');
+  if (!row || !supabase) return;
+  const status = button.dataset.review;
+  const note = status === 'reject' ? (window.prompt('سبب الرفض (اختياري):') || '').trim() : null;
+  if (status === 'reject' && note === null) return;
+  button.disabled = true;
+  const { error } = await supabase.from('submission_requests').update({ status: status === 'approve' ? 'approved' : 'rejected', reviewer_notes: note, reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
+  if (error) { window.alert(`تعذر تحديث الطلب: ${error.message}`); button.disabled = false; return; }
+  await loadAdminRequests();
+}
+
+document.addEventListener('click', event => { const button = event.target.closest('[data-review]'); if (button) reviewRequest(button); });
 
