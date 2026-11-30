@@ -65,8 +65,11 @@ async function submitContribution(event) {
     return;
   }
   const fields = form.querySelectorAll('input, select, textarea');
-  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
-  if (data.death_date < data.birth_date) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
+  const birthValue = fields[2].value.trim(); const deathValue = fields[3].value.trim();
+  const birthMatch = /^(\d{4})(?:-(\d{2})-(\d{2}))?$/.exec(birthValue); const deathMatch = /^(\d{4})(?:-(\d{2})-(\d{2}))?$/.exec(deathValue);
+  if (!birthMatch || !deathMatch) { success.hidden = false; success.textContent = 'أدخل السنة بصيغة  YYYY  أو التاريخ الكامل بصيغة  YYYY-MM-DD.'; button.disabled = false; return; }
+  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: birthMatch[2] ? birthValue : null, birth_year: Number(birthMatch[1]), death_date: deathMatch[2] ? deathValue : null, death_year: Number(deathMatch[1]), hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
+  if (data.death_year < data.birth_year || (data.death_year === data.birth_year && data.birth_date && data.death_date && data.death_date < data.birth_date)) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
   const image = fields[6].files?.[0];
   let attachmentPath = null;
   if (image) {
@@ -79,7 +82,7 @@ async function submitContribution(event) {
   try {
     ({ error } = await supabase.from('submission_requests').insert({
     full_name: data.full_name.trim(), relationship: ({'من العائلة':'family','رفيق ثورة':'revolution_companion','صديق / معرفة':'friend','أخرى':'other'})[data.relationship] || data.relationship,
-    birth_date: data.birth_date, death_date: data.death_date,
+    birth_date: data.birth_date, birth_year: data.birth_year, death_date: data.death_date, death_year: data.death_year,
     hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
     occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
     story: data.story?.trim() || null, applicant_phone: data.applicant_phone?.trim() || null,
@@ -123,7 +126,7 @@ async function loadAdminRequests() {
   if (!supabase) { message.textContent = 'إعدادات قاعدة البيانات غير متوفرة.'; return; }
   const { data: sessionData } = await supabase.auth.refreshSession();
   if (!sessionData.session) { message.textContent = 'انتهت جلسة المدير. سجّل الدخول مرة أخرى.'; return; }
-  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,occupation,education,story,applicant_phone,attachment_path').order('created_at', { ascending: false });
+  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,birth_year,death_date,death_year,hometown,death_place_general,occupation,education,story,applicant_phone,attachment_path').order('created_at', { ascending: false });
   if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
   const rows = data || [];
   window.__adminRows = rows;
@@ -147,9 +150,9 @@ if (location.hash === '#/admin') renderLiveAdmin();
 async function loadPublishedMemorials() {
   const results = document.querySelector('#results');
   if (!results || !supabase) return;
-  const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story,public_image_path').eq('is_published', true).order('death_date', { ascending: false });
+  const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,birth_year,death_date,death_year,hometown,death_place_general,occupation,education,story,public_image_path').eq('is_published', true).order('death_year', { ascending: false });
   if (error || !data?.length) return;
-  results.innerHTML = data.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; const extra = [item.occupation, item.education].filter(Boolean).join(' · '); return `<a class="archive-card memorial-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${item.full_name.slice(-2)}</span>` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small><b class="card-index">${String(index + 1).padStart(2, '0')}</b></div><div class="archive-card-body"><div class="card-kicker">سجل الذاكرة · موثق</div><h3>${item.full_name}</h3><dl><div><dt>من</dt><dd>${item.hometown}</dd></div><div><dt>تاريخ الاستشهاد</dt><dd>${item.death_date}</dd></div></dl>${extra ? `<p class="card-extra">${extra}</p>` : ''}<span class="card-link">فتح السجل <i>←</i></span></div></a>`; }).join('');
+  results.innerHTML = data.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; const extra = [item.occupation, item.education].filter(Boolean).join(' · '); const deathDate = item.death_date || item.death_year; return `<a class="archive-card memorial-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${item.full_name.slice(-2)}</span>` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small><b class="card-index">${String(index + 1).padStart(2, '0')}</b></div><div class="archive-card-body"><div class="card-kicker">سجل الذاكرة · موثق</div><h3>${item.full_name}</h3><dl><div><dt>من</dt><dd>${item.hometown}</dd></div><div><dt>تاريخ الاستشهاد</dt><dd>${deathDate}</dd></div></dl>${extra ? `<p class="card-extra">${extra}</p>` : ''}<span class="card-link">فتح السجل <i>←</i></span></div></a>`; }).join('');
 }
 window.addEventListener('hashchange', () => { if (location.hash === '#/archive') loadPublishedMemorials(); });
 if (location.hash === '#/archive') loadPublishedMemorials();
@@ -157,15 +160,18 @@ if (location.hash === '#/archive') loadPublishedMemorials();
 async function loadPublishedPerson(id) {
   const detail = document.querySelector('.person-detail');
   if (!detail || !supabase) return;
-  const { data: item, error } = await supabase.from('memorials').select('full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story,public_image_path').eq('id', id).eq('is_published', true).maybeSingle();
+  const { data: item, error } = await supabase.from('memorials').select('full_name,birth_date,birth_year,death_date,death_year,hometown,death_place_general,occupation,education,story,public_image_path').eq('id', id).eq('is_published', true).maybeSingle();
   if (error || !item) return;
   const imageUrl = item.public_image_path ? supabase.storage.from('memorial-public').getPublicUrl(item.public_image_path).data.publicUrl : '';
   const portrait = document.querySelector('.large-portrait');
   if (portrait && imageUrl) portrait.innerHTML = `<img class="portrait-image" src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager"><small>صورة موثقة</small>`;
-  detail.innerHTML = `${eyebrow('سجل موثق')}<h1>${item.full_name}</h1><p class="person-meta">${item.hometown} <i>·</i> ${item.death_date}</p>${imageUrl ? `<img class="person-image" src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy">` : ''}<div class="detail-section"><h2>البيانات الأساسية</h2><p>تاريخ الميلاد: ${item.birth_date}</p><p>مكان الاستشهاد: ${item.death_place_general}</p></div>${item.occupation || item.education ? `<div class="detail-section"><h2>معلومات إضافية</h2><p>${item.occupation || ''}${item.occupation && item.education ? ' · ' : ''}${item.education || ''}</p></div>` : ''}${item.story ? `<div class="detail-section"><h2>نبذة</h2><p>${item.story}</p></div>` : ''}`;
+  detail.innerHTML = `${eyebrow('سجل موثق')}<h1>${item.full_name}</h1><p class="person-meta">${item.hometown} <i>·</i> ${item.death_date || item.death_year}</p>${imageUrl ? `<img class="person-image" src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy">` : ''}<div class="detail-section"><h2>البيانات الأساسية</h2><p>تاريخ الميلاد: ${item.birth_date || item.birth_year}</p><p>مكان الاستشهاد: ${item.death_place_general}</p></div>${item.occupation || item.education ? `<div class="detail-section"><h2>معلومات إضافية</h2><p>${item.occupation || ''}${item.occupation && item.education ? ' · ' : ''}${item.education || ''}</p></div>` : ''}${item.story ? `<div class="detail-section"><h2>نبذة</h2><p>${item.story}</p></div>` : ''}`;
 }
 window.addEventListener('hashchange', () => { const match = location.hash.match(/^#\/person\/(.+)$/); if (match) loadPublishedPerson(match[1]); });
 if (location.hash.startsWith('#/person/')) loadPublishedPerson(location.hash.split('/')[2]);
+
+function prepareContributionDates() { const form = document.querySelector('.contribution-form'); if (!form) return; form.querySelectorAll('input[type="date"]').forEach(input => { input.type = 'text'; input.placeholder = 'YYYY أو YYYY-MM-DD'; input.setAttribute('inputmode', 'numeric'); }); }
+window.addEventListener('hashchange', prepareContributionDates); prepareContributionDates();
 
 function decorateAdminRows() {
   const list = document.querySelector('#admin-request-list');
@@ -199,7 +205,7 @@ async function reviewRequest(button) {
       if (bucketError && !/already exists/i.test(bucketError.message)) { window.alert(`تعذر حفظ الصورة العامة: ${bucketError.message}`); button.disabled = false; return; }
       await supabase.storage.from('memorial-submissions').remove([request.attachment_path]);
     }
-    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, occupation: request.occupation || null, education: request.education || null, story: request.story || null, public_image_path: publicImagePath, is_published: true }, { onConflict: 'request_id' });
+    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, birth_year: request.birth_year, death_date: request.death_date, death_year: request.death_year, hometown: request.hometown, death_place_general: request.death_place_general, occupation: request.occupation || null, education: request.education || null, story: request.story || null, public_image_path: publicImagePath, is_published: true }, { onConflict: 'request_id' });
     if (publishError) { window.alert(`تعذر نشر السجل: ${publishError.message}`); button.disabled = false; return; }
   }
   const { error } = await supabase.from('submission_requests').update({ status: status === 'approve' ? 'approved' : 'rejected', reviewer_notes: note, reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
