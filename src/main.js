@@ -67,6 +67,14 @@ async function submitContribution(event) {
   const fields = form.querySelectorAll('input, select, textarea');
   const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: fields[2].value, death_date: fields[3].value, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
   if (data.death_date < data.birth_date) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
+  const image = fields[6].files?.[0];
+  let attachmentPath = null;
+  if (image) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type) || image.size > 5 * 1024 * 1024) { success.textContent = 'الصورة يجب أن تكون JPG أو PNG أو WebP وبحجم لا يتجاوز 5 ميغابايت.'; button.disabled = false; return; }
+    attachmentPath = `incoming/${crypto.randomUUID()}-${image.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const { error: uploadError } = await supabase.storage.from('memorial-submissions').upload(attachmentPath, image, { contentType: image.type, upsert: false });
+    if (uploadError) { success.textContent = `تعذر رفع الصورة: ${uploadError.message}`; button.disabled = false; return; }
+  }
   let error;
   try {
     ({ error } = await supabase.from('submission_requests').insert({
@@ -75,7 +83,7 @@ async function submitContribution(event) {
     hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
     occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
     story: data.story?.trim() || null, applicant_phone: data.applicant_phone?.trim() || null,
-      consent_to_review: fields[11].checked, status: 'pending'
+      consent_to_review: fields[11].checked, status: 'pending', attachment_path: attachmentPath
     }));
   } catch (requestError) {
     error = requestError;
@@ -115,7 +123,7 @@ async function loadAdminRequests() {
   if (!supabase) { message.textContent = 'إعدادات قاعدة البيانات غير متوفرة.'; return; }
   const { data: sessionData } = await supabase.auth.refreshSession();
   if (!sessionData.session) { message.textContent = 'انتهت جلسة المدير. سجّل الدخول مرة أخرى.'; return; }
-  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone').order('created_at', { ascending: false });
+  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone,attachment_path').order('created_at', { ascending: false });
   if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
   const rows = data || [];
   window.__adminRows = rows;
@@ -141,7 +149,7 @@ async function loadPublishedMemorials() {
   if (!results || !supabase) return;
   const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story').eq('is_published', true).order('death_date', { ascending: false });
   if (error || !data?.length) return;
-  results.innerHTML = data.map(item => `<a class="archive-card" href="#/person/${item.id}"><div class="archive-card-image"><span>${item.full_name.slice(-2)}</span><small>سجل موثق</small></div><div class="archive-card-body"><h3>${item.full_name}</h3><p>${item.hometown} · ${item.death_date}</p><span>عرض السجل ←</span></div></a>`).join('');
+  results.innerHTML = data.map(item => { const imageUrl = item.public_image_path ? supabase.storage.from('memorial-public').getPublicUrl(item.public_image_path).data.publicUrl : ''; return `<a class="archive-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy">` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small></div><div class="archive-card-body"><h3>${item.full_name}</h3><p>${item.hometown} · ${item.death_date}</p><span>عرض السجل ←</span></div></a>`; }).join('');
 }
 window.addEventListener('hashchange', () => { if (location.hash === '#/archive') loadPublishedMemorials(); });
 if (location.hash === '#/archive') loadPublishedMemorials();
@@ -168,7 +176,16 @@ async function reviewRequest(button) {
   button.disabled = true;
   const request = window.__adminRows.find(item => item.id === row.dataset.requestId);
   if (status === 'approve' && request) {
-    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, is_published: true }, { onConflict: 'request_id' });
+    let publicImagePath = null;
+    if (request.attachment_path) {
+      publicImagePath = `approved/${request.id}-${request.attachment_path.split('/').pop()}`;
+      const { data: imageBlob, error: downloadError } = await supabase.storage.from('memorial-submissions').download(request.attachment_path);
+      if (downloadError) { window.alert(`تعذر قراءة الصورة: ${downloadError.message}`); button.disabled = false; return; }
+      const { error: bucketError } = await supabase.storage.from('memorial-public').upload(publicImagePath, imageBlob, { contentType: imageBlob.type, upsert: false });
+      if (bucketError && !/already exists/i.test(bucketError.message)) { window.alert(`تعذر حفظ الصورة العامة: ${bucketError.message}`); button.disabled = false; return; }
+      await supabase.storage.from('memorial-submissions').remove([request.attachment_path]);
+    }
+    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, public_image_path: publicImagePath, is_published: true }, { onConflict: 'request_id' });
     if (publishError) { window.alert(`تعذر نشر السجل: ${publishError.message}`); button.disabled = false; return; }
   }
   const { error } = await supabase.from('submission_requests').update({ status: status === 'approve' ? 'approved' : 'rejected', reviewer_notes: note, reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
