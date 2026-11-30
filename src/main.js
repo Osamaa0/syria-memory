@@ -65,13 +65,13 @@ async function submitContribution(event) {
     button.disabled = false;
     return;
   }
-  const fields = form.querySelectorAll('input, select, textarea');
+  const inputs = form.querySelectorAll('input'); const relationshipField = form.querySelector('select:not(.date-year):not(.date-month):not(.date-day)'); const textarea = form.querySelector('textarea'); const consentField = form.querySelector('input[type="checkbox"]'); const birthField = form.querySelectorAll('input[data-parts-ready]')[0]; const deathField = form.querySelectorAll('input[data-parts-ready]')[1];
   const parseMemorialDate = value => { const normalized = value.trim().replace(/\//g, '-'); if (/^\d{4}$/.test(normalized)) return { year: Number(normalized), date: null }; const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(normalized); if (!match) return null; const year = Number(match[1]); let first = Number(match[2]); let second = Number(match[3]); let month = first; let day = second; if (first > 12 && second <= 12) { day = first; month = second; } const check = new Date(Date.UTC(year, month - 1, day)); if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null; return { year, date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` }; };
-  const birthParsed = parseMemorialDate(fields[2].value); const deathParsed = parseMemorialDate(fields[3].value);
+  const birthParsed = parseMemorialDate(birthField.value); const deathParsed = parseMemorialDate(deathField.value);
   if (!birthParsed || !deathParsed) { success.hidden = false; success.textContent = 'أدخل السنة فقط مثل 1997، أو التاريخ الكامل مثل 1997-04-01.'; button.disabled = false; return; }
-  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: birthParsed.date, birth_year: birthParsed.year, death_date: deathParsed.date, death_year: deathParsed.year, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
+  const data = { full_name: inputs[0].value, relationship: relationshipField.value, birth_date: birthParsed.date, birth_year: birthParsed.year, death_date: deathParsed.date, death_year: deathParsed.year, hometown: inputs[3].value, death_place_general: inputs[4].value, occupation: inputs[6].value, education: inputs[7].value, story: textarea.value, applicant_phone: inputs[8].value };
   if (data.death_year < data.birth_year || (data.death_year === data.birth_year && data.birth_date && data.death_date && data.death_date < data.birth_date)) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
-  const image = fields[6].files?.[0];
+  const image = inputs[5].files?.[0];
   let attachmentPath = null;
   if (image) {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type) || image.size > 5 * 1024 * 1024) { success.textContent = 'الصورة يجب أن تكون JPG أو PNG أو WebP وبحجم لا يتجاوز 5 ميغابايت.'; button.disabled = false; return; }
@@ -87,7 +87,7 @@ async function submitContribution(event) {
     hometown: data.hometown.trim(), death_place_general: data.death_place_general.trim(),
     occupation: data.occupation?.trim() || null, education: data.education?.trim() || null,
     story: data.story?.trim() || null, applicant_phone: data.applicant_phone?.trim() || null,
-      consent_to_review: fields[11].checked, status: 'pending', attachment_path: attachmentPath
+      consent_to_review: consentField.checked, status: 'pending', attachment_path: attachmentPath
     }));
   } catch (requestError) {
     error = requestError;
