@@ -174,11 +174,22 @@ async function loadPublishedMapRecords() {
   const { data, error } = await supabase.from('memorials').select('id,full_name,death_year,death_date,hometown,death_place_general').eq('is_published', true).order('death_year', { ascending: false });
   if (error || !data) return;
   const records = data.map(item => ({ id: item.id, name: item.full_name, year: String(item.death_year || (item.death_date || '').slice(0, 4)), place: item.hometown || item.death_place_general || 'غير محدد' }));
-  const render = () => { const filtered = records.filter(item => (!year || year.value === 'all' || item.year === year.value) && (!region || region.value === 'all' || item.place === region.value)); if (count) count.textContent = filtered.length; list.innerHTML = filtered.map(mapCard).join('') || '<p class="empty">لا توجد سجلات منشورة بهذا الاختيار.</p>'; };
+  const render = () => { const filtered = records.filter(item => (!year || year.value === 'all' || item.year === year.value) && (!region || region.value === 'all' || normalizeSearch(item.place).includes(normalizeSearch(region.value)))); if (count) count.textContent = filtered.length; list.innerHTML = filtered.map(mapCard).join('') || '<p class="empty">لا توجد سجلات منشورة بهذا الاختيار.</p>'; };
   year?.addEventListener('change', render); region?.addEventListener('change', render); render();
 }
 window.addEventListener('hashchange', () => { if (location.hash === '#/map') loadPublishedMapRecords(); });
 if (location.hash === '#/map') loadPublishedMapRecords();
+
+function normalizeSearch(value) { return String(value || '').toLowerCase().replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/[ًٌٍَُِّْـ]/g, '').replace(/\s+/g, ' ').trim(); }
+document.addEventListener('input', async event => {
+  if (event.target.id !== 'search' || location.hash !== '#/archive' || !supabase) return;
+  event.stopImmediatePropagation();
+  const results = document.querySelector('#results'); const query = normalizeSearch(event.target.value); const tokens = query.split(' ').filter(Boolean);
+  const { data } = await supabase.from('memorials').select('id,full_name,birth_date,birth_year,death_date,death_year,hometown,death_place_general,occupation,education,story,public_image_path').eq('is_published', true).order('death_year', { ascending: false });
+  const filtered = (data || []).filter(item => { const text = normalizeSearch([item.full_name, item.hometown, item.death_place_general, item.occupation, item.education, item.death_year, item.death_date].join(' ')); return tokens.every(token => text.includes(token)); });
+  if (!filtered.length) { results.innerHTML = '<p class="empty">لا توجد سجلات منشورة تطابق البحث.</p>'; return; }
+  results.innerHTML = filtered.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; const extra = [item.occupation, item.education].filter(Boolean).join(' · '); return `<a class="archive-card memorial-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy"><span hidden>${item.full_name.slice(-2)}</span>` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small><b class="card-index">${String(index + 1).padStart(2, '0')}</b></div><div class="archive-card-body"><div class="card-kicker">سجل الذاكرة · موثق</div><h3>${item.full_name}</h3><dl><div><dt>من</dt><dd>${item.hometown}</dd></div><div><dt>تاريخ الاستشهاد</dt><dd>${item.death_date || item.death_year}</dd></div></dl>${extra ? `<p class="card-extra">${extra}</p>` : ''}<span class="card-link">فتح السجل <i>←</i></span></div></a>`; }).join('');
+}, true);
 
 async function loadPublishedPerson(id) {
   const detail = document.querySelector('.person-detail');
