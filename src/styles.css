@@ -32,3 +32,4 @@ html,body,#app{max-width:100%;overflow-x:hidden}.syria-map{height:clamp(460px,70
 :root{--serif:'Amiri',serif;--sans:'Tajawal',sans-serif}
 
  .review-actions{display:flex;gap:6px;align-items:center}.review-button.reject{border-color:#a46b60;color:#8a5045}.request-row .review-actions{justify-self:start}
+ .person-image{display:block;width:min(100%,360px);max-height:460px;object-fit:cover;margin:18px 0;border:1px solid var(--gold)}
