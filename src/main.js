@@ -172,6 +172,7 @@ function decorateAdminRows() {
     if (row.querySelector('[data-review]')) return;
     const request = window.__adminRows[index];
     if (!request) return;
+    if (request.status === 'approved') { row.dataset.requestId = request.id; row.insertAdjacentHTML('beforeend', '<span class="review-actions"><button class="review-button danger" data-remove>حذف من الموقع</button></span>'); return; }
     if (request.status !== 'pending' && request.status !== 'needs_more_info') return;
     row.dataset.requestId = request.id;
     row.insertAdjacentHTML('beforeend', `<span class="review-actions"><button class="review-button" data-review="approve">قبول</button><button class="review-button reject" data-review="reject">رفض</button></span>`);
@@ -205,4 +206,18 @@ async function reviewRequest(button) {
 }
 
 document.addEventListener('click', event => { const button = event.target.closest('[data-review]'); if (button) reviewRequest(button); });
+
+async function removePublishedMemorial(button) {
+  const row = button.closest('[data-request-id]');
+  if (!row || !window.confirm('سيتم حذف السجل المنشور من الموقع. هل تريد المتابعة؟')) return;
+  button.disabled = true;
+  const { data: memorial, error: findError } = await supabase.from('memorials').select('id,public_image_path').eq('request_id', row.dataset.requestId).maybeSingle();
+  if (findError || !memorial) { window.alert(`تعذر العثور على السجل المنشور: ${findError?.message || 'السجل غير موجود'}`); button.disabled = false; return; }
+  if (memorial.public_image_path) await supabase.storage.from('memorial-public').remove([memorial.public_image_path]);
+  const { error } = await supabase.from('memorials').delete().eq('id', memorial.id);
+  if (error) { window.alert(`تعذر حذف السجل: ${error.message}`); button.disabled = false; return; }
+  await supabase.from('submission_requests').update({ status: 'rejected', reviewer_notes: 'أزيل السجل المنشور بناءً على قرار الإدارة.', reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
+  await loadAdminRequests();
+}
+document.addEventListener('click', event => { const button = event.target.closest('[data-remove]'); if (button) removePublishedMemorial(button); });
 
