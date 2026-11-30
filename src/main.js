@@ -158,6 +158,16 @@ async function loadPublishedMemorials() {
 window.addEventListener('hashchange', () => { if (location.hash === '#/archive') loadPublishedMemorials(); });
 if (location.hash === '#/archive') loadPublishedMemorials();
 
+async function loadHomeMemorials() {
+  const host = document.querySelector('.featured .cards');
+  if (!host || !supabase) return;
+  const { data, error } = await supabase.from('memorials').select('id,full_name,death_year,death_date,hometown,public_image_path').eq('is_published', true).order('death_year', { ascending: false }).limit(6);
+  if (error || !data?.length) return;
+  host.innerHTML = data.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; return `<a class="card memorial-home-card" href="#/person/${item.id}"><div class="card-portrait">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy">` : `<span>${String(index + 1).padStart(2, '0')}</span>`}</div><div class="card-meta"><small>سجل موثق</small><h3>${item.full_name}</h3><p>${item.hometown} · ${item.death_date || item.death_year}</p></div></a>`; }).join('');
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#/') loadHomeMemorials(); });
+if (location.hash === '#' || location.hash === '#/') loadHomeMemorials();
+
 async function loadPublishedPerson(id) {
   const detail = document.querySelector('.person-detail');
   if (!detail || !supabase) return;
