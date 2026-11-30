@@ -136,6 +136,16 @@ function renderLiveAdmin() { document.getElementById('app').innerHTML = header()
 window.addEventListener('hashchange', () => { if (location.hash === '#/admin') renderLiveAdmin(); });
 if (location.hash === '#/admin') renderLiveAdmin();
 
+async function loadPublishedMemorials() {
+  const results = document.querySelector('#results');
+  if (!results || !supabase) return;
+  const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story').eq('is_published', true).order('death_date', { ascending: false });
+  if (error || !data?.length) return;
+  results.innerHTML = data.map(item => `<a class="archive-card" href="#/person/${item.id}"><div class="archive-card-image"><span>${item.full_name.slice(-2)}</span><small>سجل موثق</small></div><div class="archive-card-body"><h3>${item.full_name}</h3><p>${item.hometown} · ${item.death_date}</p><span>عرض السجل ←</span></div></a>`).join('');
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#/archive') loadPublishedMemorials(); });
+if (location.hash === '#/archive') loadPublishedMemorials();
+
 function decorateAdminRows() {
   const list = document.querySelector('#admin-request-list');
   if (!list || !window.__adminRows) return;
@@ -143,6 +153,7 @@ function decorateAdminRows() {
     if (row.querySelector('[data-review]')) return;
     const request = window.__adminRows[index];
     if (!request) return;
+    if (request.status !== 'pending' && request.status !== 'needs_more_info') return;
     row.dataset.requestId = request.id;
     row.insertAdjacentHTML('beforeend', `<span class="review-actions"><button class="review-button" data-review="approve">قبول</button><button class="review-button reject" data-review="reject">رفض</button></span>`);
   });
@@ -155,6 +166,11 @@ async function reviewRequest(button) {
   const note = status === 'reject' ? (window.prompt('سبب الرفض (اختياري):') || '').trim() : null;
   if (status === 'reject' && note === null) return;
   button.disabled = true;
+  const request = window.__adminRows.find(item => item.id === row.dataset.requestId);
+  if (status === 'approve' && request) {
+    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, is_published: true }, { onConflict: 'request_id' });
+    if (publishError) { window.alert(`تعذر نشر السجل: ${publishError.message}`); button.disabled = false; return; }
+  }
   const { error } = await supabase.from('submission_requests').update({ status: status === 'approve' ? 'approved' : 'rejected', reviewer_notes: note, reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
   if (error) { window.alert(`تعذر تحديث الطلب: ${error.message}`); button.disabled = false; return; }
   await loadAdminRequests();
