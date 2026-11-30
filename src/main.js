@@ -168,6 +168,18 @@ async function loadHomeMemorials() {
 window.addEventListener('hashchange', () => { if (location.hash === '#/') loadHomeMemorials(); });
 if (location.hash === '#' || location.hash === '#/') loadHomeMemorials();
 
+async function loadPublishedMapRecords() {
+  const list = document.querySelector('#map-result-list'); const count = document.querySelector('#map-result-count'); const year = document.querySelector('#map-year'); const region = document.querySelector('#map-region');
+  if (!list || !supabase) return;
+  const { data, error } = await supabase.from('memorials').select('id,full_name,death_year,death_date,hometown,death_place_general').eq('is_published', true).order('death_year', { ascending: false });
+  if (error || !data) return;
+  const records = data.map(item => ({ id: item.id, name: item.full_name, year: String(item.death_year || (item.death_date || '').slice(0, 4)), place: item.hometown || item.death_place_general || 'غير محدد' }));
+  const render = () => { const filtered = records.filter(item => (!year || year.value === 'all' || item.year === year.value) && (!region || region.value === 'all' || item.place === region.value)); if (count) count.textContent = filtered.length; list.innerHTML = filtered.map(mapCard).join('') || '<p class="empty">لا توجد سجلات منشورة بهذا الاختيار.</p>'; };
+  year?.addEventListener('change', render); region?.addEventListener('change', render); render();
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#/map') loadPublishedMapRecords(); });
+if (location.hash === '#/map') loadPublishedMapRecords();
+
 async function loadPublishedPerson(id) {
   const detail = document.querySelector('.person-detail');
   if (!detail || !supabase) return;
