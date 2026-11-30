@@ -123,7 +123,7 @@ async function loadAdminRequests() {
   if (!supabase) { message.textContent = 'إعدادات قاعدة البيانات غير متوفرة.'; return; }
   const { data: sessionData } = await supabase.auth.refreshSession();
   if (!sessionData.session) { message.textContent = 'انتهت جلسة المدير. سجّل الدخول مرة أخرى.'; return; }
-  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,applicant_phone,attachment_path').order('created_at', { ascending: false });
+  const { data, error } = await supabase.from('submission_requests').select('id,created_at,status,full_name,relationship,birth_date,death_date,hometown,death_place_general,occupation,education,story,applicant_phone,attachment_path').order('created_at', { ascending: false });
   if (error) { message.textContent = `تعذر تحميل الطلبات: ${error.message}`; return; }
   const rows = data || [];
   window.__adminRows = rows;
@@ -147,9 +147,9 @@ if (location.hash === '#/admin') renderLiveAdmin();
 async function loadPublishedMemorials() {
   const results = document.querySelector('#results');
   if (!results || !supabase) return;
-  const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story').eq('is_published', true).order('death_date', { ascending: false });
+  const { data, error } = await supabase.from('memorials').select('id,full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story,public_image_path').eq('is_published', true).order('death_date', { ascending: false });
   if (error || !data?.length) return;
-  results.innerHTML = data.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; return `<a class="archive-card memorial-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${item.full_name.slice(-2)}</span>` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small><b class="card-index">${String(index + 1).padStart(2, '0')}</b></div><div class="archive-card-body"><div class="card-kicker">سجل الذاكرة · موثق</div><h3>${item.full_name}</h3><dl><div><dt>من</dt><dd>${item.hometown}</dd></div><div><dt>تاريخ الاستشهاد</dt><dd>${item.death_date}</dd></div></dl><span class="card-link">فتح السجل <i>←</i></span></div></a>`; }).join('');
+  results.innerHTML = data.map((item, index) => { const imageUrl = item.public_image_path ? `https://zewelnnbpexfeqalpgyb.supabase.co/storage/v1/object/public/memorial-public/${item.public_image_path.split('/').map(encodeURIComponent).join('/')}` : ''; const extra = [item.occupation, item.education].filter(Boolean).join(' · '); return `<a class="archive-card memorial-card" href="#/person/${item.id}"><div class="archive-card-image">${imageUrl ? `<img src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${item.full_name.slice(-2)}</span>` : `<span>${item.full_name.slice(-2)}</span>`}<small>سجل موثق</small><b class="card-index">${String(index + 1).padStart(2, '0')}</b></div><div class="archive-card-body"><div class="card-kicker">سجل الذاكرة · موثق</div><h3>${item.full_name}</h3><dl><div><dt>من</dt><dd>${item.hometown}</dd></div><div><dt>تاريخ الاستشهاد</dt><dd>${item.death_date}</dd></div></dl>${extra ? `<p class="card-extra">${extra}</p>` : ''}<span class="card-link">فتح السجل <i>←</i></span></div></a>`; }).join('');
 }
 window.addEventListener('hashchange', () => { if (location.hash === '#/archive') loadPublishedMemorials(); });
 if (location.hash === '#/archive') loadPublishedMemorials();
@@ -197,7 +197,7 @@ async function reviewRequest(button) {
       if (bucketError && !/already exists/i.test(bucketError.message)) { window.alert(`تعذر حفظ الصورة العامة: ${bucketError.message}`); button.disabled = false; return; }
       await supabase.storage.from('memorial-submissions').remove([request.attachment_path]);
     }
-    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, public_image_path: publicImagePath, is_published: true }, { onConflict: 'request_id' });
+    const { error: publishError } = await supabase.from('memorials').upsert({ request_id: request.id, full_name: request.full_name, birth_date: request.birth_date, death_date: request.death_date, hometown: request.hometown, death_place_general: request.death_place_general, occupation: request.occupation || null, education: request.education || null, story: request.story || null, public_image_path: publicImagePath, is_published: true }, { onConflict: 'request_id' });
     if (publishError) { window.alert(`تعذر نشر السجل: ${publishError.message}`); button.disabled = false; return; }
   }
   const { error } = await supabase.from('submission_requests').update({ status: status === 'approve' ? 'approved' : 'rejected', reviewer_notes: note, reviewed_at: new Date().toISOString() }).eq('id', row.dataset.requestId);
