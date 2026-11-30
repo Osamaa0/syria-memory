@@ -160,6 +160,8 @@ async function loadPublishedPerson(id) {
   const { data: item, error } = await supabase.from('memorials').select('full_name,birth_date,death_date,hometown,death_place_general,occupation,education,story,public_image_path').eq('id', id).eq('is_published', true).maybeSingle();
   if (error || !item) return;
   const imageUrl = item.public_image_path ? supabase.storage.from('memorial-public').getPublicUrl(item.public_image_path).data.publicUrl : '';
+  const portrait = document.querySelector('.large-portrait');
+  if (portrait && imageUrl) portrait.innerHTML = `<img class="portrait-image" src="${imageUrl}" alt="صورة ${item.full_name}" loading="eager"><small>صورة موثقة</small>`;
   detail.innerHTML = `${eyebrow('سجل موثق')}<h1>${item.full_name}</h1><p class="person-meta">${item.hometown} <i>·</i> ${item.death_date}</p>${imageUrl ? `<img class="person-image" src="${imageUrl}" alt="صورة ${item.full_name}" loading="lazy">` : ''}<div class="detail-section"><h2>البيانات الأساسية</h2><p>تاريخ الميلاد: ${item.birth_date}</p><p>مكان الاستشهاد: ${item.death_place_general}</p></div>${item.occupation || item.education ? `<div class="detail-section"><h2>معلومات إضافية</h2><p>${item.occupation || ''}${item.occupation && item.education ? ' · ' : ''}${item.education || ''}</p></div>` : ''}${item.story ? `<div class="detail-section"><h2>نبذة</h2><p>${item.story}</p></div>` : ''}`;
 }
 window.addEventListener('hashchange', () => { const match = location.hash.match(/^#\/person\/(.+)$/); if (match) loadPublishedPerson(match[1]); });
