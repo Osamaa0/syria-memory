@@ -65,10 +65,10 @@ async function submitContribution(event) {
     return;
   }
   const fields = form.querySelectorAll('input, select, textarea');
-  const birthValue = fields[2].value.trim(); const deathValue = fields[3].value.trim();
-  const birthMatch = /^(\d{4})(?:-(\d{2})-(\d{2}))?$/.exec(birthValue); const deathMatch = /^(\d{4})(?:-(\d{2})-(\d{2}))?$/.exec(deathValue);
-  if (!birthMatch || !deathMatch) { success.hidden = false; success.textContent = 'أدخل السنة بصيغة  YYYY  أو التاريخ الكامل بصيغة  YYYY-MM-DD.'; button.disabled = false; return; }
-  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: birthMatch[2] ? birthValue : null, birth_year: Number(birthMatch[1]), death_date: deathMatch[2] ? deathValue : null, death_year: Number(deathMatch[1]), hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
+  const parseMemorialDate = value => { const normalized = value.trim().replace(/\//g, '-'); if (/^\d{4}$/.test(normalized)) return { year: Number(normalized), date: null }; const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(normalized); if (!match) return null; const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]); const check = new Date(Date.UTC(year, month - 1, day)); if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null; return { year, date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` }; };
+  const birthParsed = parseMemorialDate(fields[2].value); const deathParsed = parseMemorialDate(fields[3].value);
+  if (!birthParsed || !deathParsed) { success.hidden = false; success.textContent = 'أدخل السنة فقط مثل 1997، أو التاريخ الكامل مثل 1997-04-01.'; button.disabled = false; return; }
+  const data = { full_name: fields[0].value, relationship: fields[1].value, birth_date: birthParsed.date, birth_year: birthParsed.year, death_date: deathParsed.date, death_year: deathParsed.year, hometown: fields[4].value, death_place_general: fields[5].value, occupation: fields[7].value, education: fields[8].value, story: fields[9].value, applicant_phone: fields[10].value };
   if (data.death_year < data.birth_year || (data.death_year === data.birth_year && data.birth_date && data.death_date && data.death_date < data.birth_date)) { success.hidden = false; success.textContent = 'تاريخ الاستشهاد يجب أن يكون بعد تاريخ الميلاد.'; button.disabled = false; return; }
   const image = fields[6].files?.[0];
   let attachmentPath = null;
@@ -170,7 +170,7 @@ async function loadPublishedPerson(id) {
 window.addEventListener('hashchange', () => { const match = location.hash.match(/^#\/person\/(.+)$/); if (match) loadPublishedPerson(match[1]); });
 if (location.hash.startsWith('#/person/')) loadPublishedPerson(location.hash.split('/')[2]);
 
-function prepareContributionDates() { const form = document.querySelector('.contribution-form'); if (!form) return; form.querySelectorAll('input[type="date"]').forEach(input => { input.type = 'text'; input.placeholder = 'YYYY أو YYYY-MM-DD'; input.setAttribute('inputmode', 'numeric'); }); }
+function prepareContributionDates() { const form = document.querySelector('.contribution-form'); if (!form) return; form.querySelectorAll('input[type="date"]').forEach(input => { input.type = 'text'; input.placeholder = '1997 أو 1997-04-01'; input.setAttribute('inputmode', 'numeric'); input.setAttribute('dir', 'ltr'); input.style.textAlign = 'left'; if (!input.nextElementSibling?.classList.contains('date-help')) input.insertAdjacentHTML('afterend', '<small class="date-help">السنة فقط أو التاريخ الكامل — مثال: 1997 أو 1997-04-01</small>'); }); }
 window.addEventListener('hashchange', prepareContributionDates); prepareContributionDates();
 
 function decorateAdminRows() {
